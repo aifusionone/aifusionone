@@ -1,0 +1,178 @@
+{
+  "schema": "work-order v1 drafts",
+  "from": "WO-0005",
+  "work_orders": [
+    {
+      "schema": "work-order v1",
+      "title": "Build trademark_search as a paid AI Fusion One API (test first)",
+      "goal": "Add a source-attributed trademark search tool and POST route that searches public trademark data (start with keyless TMview restricted to the US office), returns official record links, and never presents the result as legal advice or a clearance.",
+      "scope": "aifusionone staged source, test Worker only until the owner approves production and a price. Out of scope: attorney-grade opinions, USPTO HTML scraping, live price changes.",
+      "inputs": {
+        "client_id": "WO-TBD-trademark-search",
+        "batch_id": "phase2-batch-1-proposals",
+        "proposed_by": "WO-0005",
+        "suggested_price_range": "0.25-1.00 search; 0.10-0.25 status check"
+      },
+      "acceptance_tests": [
+        "Unit tests cover empty, exact, and similar-name queries",
+        "Every result has a source URL and retrieved_at",
+        "Response includes a not-legal-advice restriction",
+        "Unpaid calls 402 at the owner-approved price on production; free or 402-stub on test as configured",
+        "No new secrets required for the TMview-first version"
+      ],
+      "constraints": [
+        "No production deploys, spending, credential exposure, or billing changes without explicit owner approval.",
+        "The owner is the only approver.",
+        "Credentials are referenced by name or path only; never paste secret values.",
+        "All changes land as branches and pull requests.",
+        "Dev/test only unless the owner approves otherwise."
+      ],
+      "approver": "owner",
+      "status": "draft",
+      "links": [
+        "docs/proposals/next-5-apis.md"
+      ],
+      "channel": "api",
+      "approval_required": [
+        "spend"
+      ]
+    },
+    {
+      "schema": "work-order v1",
+      "title": "Build business_entity_lookup as a paid API (Kansas first, test first)",
+      "goal": "Look up a US business entity by name or file number and return the register-reported status, type, and official register link. Start with Kansas (ALL AI Forms overlap), then add other keyless official registers. Do not use OpenCorporates as a production backend without a paid license approved by the owner.",
+      "scope": "aifusionone staged source, test Worker only until owner approval. Out of scope: legal opinions, scraping sites with no official API, purchasing an OpenCorporates plan.",
+      "inputs": {
+        "client_id": "WO-TBD-business-entity-lookup",
+        "batch_id": "phase2-batch-1-proposals",
+        "proposed_by": "WO-0005",
+        "suggested_price_range": "0.10-0.50"
+      },
+      "acceptance_tests": [
+        "Kansas lookup returns structured fields plus the official source URL",
+        "Unknown entities return no_results, never invented records",
+        "Restrictions state that register status is not a good-standing legal opinion",
+        "No OpenCorporates production calls unless the owner approves spend"
+      ],
+      "constraints": [
+        "No production deploys, spending, credential exposure, or billing changes without explicit owner approval.",
+        "The owner is the only approver.",
+        "Credentials are referenced by name or path only; never paste secret values.",
+        "All changes land as branches and pull requests.",
+        "Dev/test only unless the owner approves otherwise."
+      ],
+      "approver": "owner",
+      "status": "draft",
+      "links": [
+        "docs/proposals/next-5-apis.md"
+      ],
+      "channel": "api",
+      "approval_required": [
+        "spend"
+      ]
+    },
+    {
+      "schema": "work-order v1",
+      "title": "Build address_standardize as a paid API (Census first, test first)",
+      "goal": "Parse and standardize a US address using the keyless Census geocoder for v1. Return parsed components and coordinates, clearly labeled as not USPS CASS/DPV. A USPS or Smarty backend is out of scope until the owner approves spend and credentials.",
+      "scope": "aifusionone staged source, test Worker only. Out of scope: live USPS/Smarty keys, storing addresses beyond existing request-log policy.",
+      "inputs": {
+        "client_id": "WO-TBD-address-standardize",
+        "batch_id": "phase2-batch-1-proposals",
+        "proposed_by": "WO-0005",
+        "suggested_price_range": "0.05-0.15"
+      },
+      "acceptance_tests": [
+        "Unit tests for a complete address, a typo, and a missing ZIP",
+        "Response names the Census Bureau as the source",
+        "Restrictions say this is not USPS delivery-point validation",
+        "No USPS or Smarty keys are referenced"
+      ],
+      "constraints": [
+        "No production deploys, spending, credential exposure, or billing changes without explicit owner approval.",
+        "The owner is the only approver.",
+        "Credentials are referenced by name or path only; never paste secret values.",
+        "All changes land as branches and pull requests.",
+        "Dev/test only unless the owner approves otherwise."
+      ],
+      "approver": "owner",
+      "status": "draft",
+      "links": [
+        "docs/proposals/next-5-apis.md"
+      ],
+      "channel": "api",
+      "approval_required": [
+        "spend"
+      ]
+    },
+    {
+      "schema": "work-order v1",
+      "title": "Build federal_opportunities as a paid API (Grants.gov first, test first)",
+      "goal": "Unified search of current Grants.gov opportunities (keyless search2) and, only after the owner approves a SAM.gov public API key, SAM.gov contract notices. One schema, official links, no bid-win predictions.",
+      "scope": "aifusionone staged source, test Worker only. Out of scope: SAM.gov calls before credentials approval, bidding, win-probability scores.",
+      "inputs": {
+        "client_id": "WO-TBD-federal-opportunities",
+        "batch_id": "phase2-batch-1-proposals",
+        "proposed_by": "WO-0005",
+        "suggested_price_range": "0.10-0.25",
+        "credentials_needed_later": "SAM.gov public API key (owner approval)"
+      },
+      "acceptance_tests": [
+        "Grants.gov search returns attributed rows with official links",
+        "Missing dates or empty queries return a structured 422",
+        "SAM.gov path is disabled until a named secret is present",
+        "No secret values in responses"
+      ],
+      "constraints": [
+        "No production deploys, spending, credential exposure, or billing changes without explicit owner approval.",
+        "The owner is the only approver.",
+        "Credentials are referenced by name or path only; never paste secret values.",
+        "All changes land as branches and pull requests.",
+        "Dev/test only unless the owner approves otherwise."
+      ],
+      "approver": "owner",
+      "status": "draft",
+      "links": [
+        "docs/proposals/next-5-apis.md"
+      ],
+      "channel": "api",
+      "approval_required": [
+        "spend"
+      ]
+    },
+    {
+      "schema": "work-order v1",
+      "title": "Build case_docket_search as a paid API (CourtListener, test first)",
+      "goal": "Search public court opinions and dockets via the CourtListener API, with source links and a not-legal-advice restriction. Do not call PACER or fetch sealed documents.",
+      "scope": "aifusionone staged source, test Worker only. Out of scope: PACER logins, state-court scraping, legal advice.",
+      "inputs": {
+        "client_id": "WO-TBD-case-docket-search",
+        "batch_id": "phase2-batch-1-proposals",
+        "proposed_by": "WO-0005",
+        "suggested_price_range": "0.10-0.25"
+      },
+      "acceptance_tests": [
+        "Search returns cases with CourtListener/RECAP source URLs and retrieved_at",
+        "Restrictions include not legal advice and public-docket coverage limits",
+        "No PACER credentials are referenced",
+        "Invalid input is a structured 422"
+      ],
+      "constraints": [
+        "No production deploys, spending, credential exposure, or billing changes without explicit owner approval.",
+        "The owner is the only approver.",
+        "Credentials are referenced by name or path only; never paste secret values.",
+        "All changes land as branches and pull requests.",
+        "Dev/test only unless the owner approves otherwise."
+      ],
+      "approver": "owner",
+      "status": "draft",
+      "links": [
+        "docs/proposals/next-5-apis.md"
+      ],
+      "channel": "api",
+      "approval_required": [
+        "spend"
+      ]
+    }
+  ]
+}

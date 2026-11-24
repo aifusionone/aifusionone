@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.theaiworldnetwork/aifusionone",
+  "title": "AI Fusion One",
+  "description": "Pay-per-call data, validation and verification for AI agents. 42 x402 routes, USDC on Base.",
+  "version": "0.12.14",
+  "websiteUrl": "https://theaiworldnetwork.com",
+  "icons": [
+    {
+      "src": "https://theaiworldnetwork.com/logo.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://theaiworldnetwork.com/logo.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://theaiworldnetwork.com/mcp"
+    }
+  ]
+}

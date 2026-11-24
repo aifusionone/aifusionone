@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workorders-dev.allaihq.workers.dev/schemas/work-order-result/v1.json",
+  "title": "WorkOrderResult",
+  "description": "Result posted against a work order. Schema version 1.0.0. Production, spend, billing, or mainnet work always requires owner approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "work_order_id", "schema_version", "status", "summary", "branch", "pull_request", "test_evidence", "risks", "approval_needed", "created_at"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^wor_[a-f0-9]{16}$" },
+    "work_order_id": { "type": "string", "pattern": "^wo_[a-f0-9]{16}$" },
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "status": { "type": "string", "enum": ["completed", "failed", "blocked", "needs_approval", "partial"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "branch": { "type": ["string", "null"], "maxLength": 200, "description": "Git branch name for the change." },
+    "pull_request": { "type": ["string", "null"], "maxLength": 500, "description": "Pull request URL, or null until the business repo exists." },
+    "test_evidence": {
+      "type": "array",
+      "maxItems": 30,
+      "items": { "type": "string", "minLength": 1, "maxLength": 500 },
+      "description": "Paths or short notes pointing at test output. No secret values."
+    },
+    "risks": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+    },
+    "approval_needed": { "type": "boolean" },
+    "approval_needed_for": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["production_deploy", "spend", "billing", "mainnet", "other"] }
+    },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

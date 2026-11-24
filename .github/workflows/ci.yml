@@ -1,0 +1,58 @@
+# Factory CI for the aifusionone / claude-code-phase1 tree.
+# Untrusted builds run only on ephemeral GitHub-hosted runners — never on Alfred's machine.
+# No secrets are referenced. Fork pull requests therefore cannot see credentials.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-workflows:
+    name: Lint workflows (GitHub-hosted runners only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Check runner labels are GitHub-hosted
+        run: node scripts/forbid-self-hosted.mjs
+      - name: Install actionlint
+        run: scripts/install-actionlint.sh "$HOME/.local/bin"
+      - name: Run actionlint
+        run: '"$HOME/.local/bin/actionlint" -color'
+
+  test:
+    name: Unit and contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: CI guard unit tests
+        run: node test/ci-guard.mjs
+      - name: ILL resilience unit tests
+        run: node test/ill-resilience.mjs
+      - name: Labs offline tests (api_to_pdf, voicemail_digest, receipt_parse; Workers AI mocked)
+        run: node test/labs-offline.mjs
+      - name: Stripe live-key guard tests (no Stripe calls)
+        run: node tests/e2e/stripe/live-key-guard.mjs
+      - name: MCP contract tests (aifusionone-test, payments off)
+        run: node tests/contract/run.mjs --report test-results/contract-report.json
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: warn

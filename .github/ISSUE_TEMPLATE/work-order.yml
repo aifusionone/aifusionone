@@ -1,0 +1,96 @@
+name: Work order
+description: Structured work order for Claude Code and Alfred (schema v1.0.0)
+title: "[WO] "
+labels: ["work-order"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for every Claude Code work order. The owner is the only approver for production deploys, spending, billing, and mainnet changes. Refer to credentials by name or path only. Until the business `aifusionone` repo exists, the same fields can be posted as JSON to alfred-inbox or to `POST /work-orders` on the dev Worker.
+  - type: input
+    id: title
+    attributes:
+      label: Title
+      description: Short name for the work order (max 200 characters).
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in and out of scope. Dev/test only unless the owner has approved otherwise.
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Inputs
+      description: Context, paths, and credential *names* or *paths* only. Never paste secret values. Use JSON if you can (the `inputs` object in the schema).
+      placeholder: '{"source":"/workspace/aifusionone/staged/0.12.12-v2/"}'
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_tests
+    attributes:
+      label: Acceptance tests
+      description: One test per line. These become the `acceptance_tests` string array.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints / hard limits
+      description: One constraint per line. The interface also always applies owner-only approval, credentials-by-name, branch+PR, and dev/test-only.
+      value: |
+        Dev/test only unless the owner approves otherwise.
+        The owner is the only approver for production deploys, spending, billing, and mainnet changes.
+        Credentials by name or path only.
+        Every change lands as a branch plus a pull request.
+    validations:
+      required: true
+  - type: dropdown
+    id: approver
+    attributes:
+      label: Approver
+      options:
+        - owner
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - draft
+        - open
+        - in_progress
+        - needs_approval
+        - approved
+        - blocked
+        - done
+        - cancelled
+      default: 1
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: One URL or path per line (issues, docs, evidence).
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Channel
+      options:
+        - github_issue
+        - alfred_inbox
+        - api
+      default: 0
