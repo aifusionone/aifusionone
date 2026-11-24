@@ -40,6 +40,11 @@ function timingSafeEq(a, b) {
   return x === 0;
 }
 async function authorized(request, env) {
+  if (!env.TEST_ADMIN_TOKEN_SHA256) return false;
+  // WO-0004: routes that also need an API key in Authorization (billing checkout/balance) take the
+  // test-admin token in X-AFO-Test-Admin instead. Test Worker only.
+  const alt = (request.headers.get("x-afo-test-admin") || "").trim();
+  if (alt) return timingSafeEq(await sha256hex(alt), String(env.TEST_ADMIN_TOKEN_SHA256).toLowerCase());
   const hdr = request.headers.get("authorization") || "";
   const m = /^Bearer\s+(\S+)$/i.exec(hdr);
   if (!m || !env.TEST_ADMIN_TOKEN_SHA256) return false;

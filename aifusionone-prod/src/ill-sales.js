@@ -1,7 +1,7 @@
 // ILL API sales page HTML. Served on the test Worker at GET /ill.
 // Pay links describe the production x402 path (theaiworldnetwork.com); no Stripe, no new prices.
 export const PROD_ORIGIN = "https://theaiworldnetwork.com";
-export const CONTACT_EMAIL = "support-contact-tbd";
+export const CONTACT_EMAIL = "https://github.com/aifusionone/aifusionone/issues";
 export const OWNER_ORG = "All AI LLC";
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 512 512" role="img" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#0b1b3a"/><circle cx="196" cy="176" r="84" fill="none" stroke="#2fd4c0" stroke-width="22"/><circle cx="316" cy="176" r="84" fill="none" stroke="#f5b942" stroke-width="22"/></svg>`;
@@ -139,7 +139,7 @@ footer a:hover{color:var(--txt)}
   <p class="fine">Availability, lending eligibility, and fulfillment depend on participating institutions. This service prepares research and request information; it does not guarantee a loan or submit a request on your behalf. Source coverage and API functionality are subject to verification.</p>
 </main>
 <footer class="wrap">
-  <div>${OWNER_ORG} · <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></div>
+  <div>${OWNER_ORG} · <a href="${CONTACT_EMAIL}">Support</a></div>
   <div><a href="${PROD_ORIGIN}/v1/terms">Terms</a> · <a href="${PROD_ORIGIN}/v1/privacy">Privacy</a> · <a href="${PROD_ORIGIN}/">AI Fusion One</a></div>
   ${preview}
 </footer>

@@ -171,7 +171,7 @@ await t("GET /ill is the sales page with the owner's copy, a top Pay button, and
   ok(h.includes("font-size:.7em") && h.includes(".fine{margin:36px 0 0;padding:0;border:none;background:none"), "borderless 0.7em fine print");
   ok(!h.includes("Preview on the test Worker"), "no test preview");
   ok(!/buy\.stripe|stripe\.com/i.test(h), "no stripe links");
-  ok(h.includes("All AI LLC") && h.includes("support-contact-tbd"), "business contact");
+  ok(h.includes("All AI LLC") && h.includes("https://github.com/aifusionone/aifusionone/issues"), "business contact");
   ok(!/@(gmail|yahoo|hotmail|outlook|icloud)\.com/i.test(h), "no personal contact");
 });
 await t("HEAD /ill is 200; POST is not allowed", async () => {

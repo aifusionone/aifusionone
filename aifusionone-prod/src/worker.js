@@ -201,12 +201,12 @@ export const REFUND_POLICY = {
   automatic_protections: ["The result is computed BEFORE settlement; if computation or storage fails, the payment is never settled and nothing is charged.", "A payment authorization can fund exactly one request (replay protection).", "If the facilitator does not confirm settlement, the result is withheld and the transaction is flagged settle_unknown for manual reconciliation."],
   eligible: ["Payment settled on-chain but no result was returned (for example settle_unknown, network failure after settlement).", "Duplicate settlement for the same request.", "Service returned an internal error after settlement."],
   not_eligible: ["Disagreement with or inaccuracy of third-party source data.", "Requests that returned a result (including no_candidates / no_evidence_found, which are valid outcomes)."],
-  how_to_request: "Within 30 days, send the transaction_id and/or settlement transaction hash, the payer address and a short description to support-contact-tbd (operator contact, also listed in /v1/terms). Refunds are sent in the same asset to the payer address after checking the on-chain record; target 10 business days.",
+  how_to_request: "Within 30 days, send the transaction_id and/or settlement transaction hash, the payer address and a short description to https://github.com/aifusionone/aifusionone/issues (operator contact, also listed in /v1/terms). Refunds are sent in the same asset to the payer address after checking the on-chain record; target 10 business days.",
   testnet_note: "Only if the operator switches payments to test mode: test payments carry no value and need no refund. In normal operation payments are REAL USDC on Base mainnet.",
 };
 function termsDoc(origin) {
   return {
-    title: "AI Fusion One - Terms of Service", status: LEGAL_STATUS, operator: "All AI LLC (brand: AI Fusion One)", contact: "support-contact-tbd", version: "draft-2026-11-17", effective: null,
+    title: "AI Fusion One - Terms of Service", status: LEGAL_STATUS, operator: "All AI LLC (brand: AI Fusion One)", contact: "https://github.com/aifusionone/aifusionone/issues", version: "draft-2026-11-17", effective: null,
     sections: [
       { id: "service", heading: "The service", text: "AI Fusion One is an API for AI agents and software. It returns information compiled automatically from free public third-party sources (for example Wikidata, GLEIF, Open Food/Products/Beauty Facts, RDAP registries, public DNS). We do not create or edit that data." },
       { id: "no-warranty", heading: "No warranty", text: "Results are provided as-is and as-available, without warranties of any kind, express or implied, including accuracy, completeness, timeliness, merchantability or fitness for a particular purpose. Third-party sources may be crowd-sourced, incomplete, outdated or wrong." },
@@ -240,7 +240,7 @@ function privacyDoc(origin) {
     purposes: ["deliver the service and receipts", "prevent abuse and enforce rate limits", "accounting, tax and dispute resolution", "measure cost per request"],
     retention: { request_log: "30 days (automatic daily purge since v0.10.1)", transaction_request_contents: "the request text/inputs stored with a paid call are redacted after 30 days (emails, URL query strings and long digit runs are masked when stored, since v0.10.1); receipts keep ids, amounts and result summaries", api_accounts: "until the operator removes the account on request; the email hash is kept to enforce one key and one promotional trial per email. Revoking a key disables it immediately; it does not delete the account.", signup_tokens: "30-minute validity; expired token rows purged within about 24 hours", credit_ledger: "accounting record; no raw email or card data", rate_counters: "per-minute counters about 2 minutes; sign-up/test-call abuse counters about 2 days", usage_counters: "daily totals, 90 days", transactions_and_payments: "7 years for accounting/tax records (DRAFT, confirm with CPA)" },
     processors: ["Cloudflare Email Service (since v0.12.2: delivers the one-time sign-up link from noreply@theaiworldnetwork.com; it processes the recipient address and keeps delivery logs under its own retention; we do not store the address)", "Cloudflare (hosting, Workers, D1 database; Cloudflare keeps its own network/security logs, including IP addresses, under its own retention. Our Worker request/invocation logs are switched off since v0.10.1)", "x402 payment facilitator (PayAI, https://facilitator.payai.network, Base mainnet; it sees the payer wallet address and the signed payment authorization)", "the public data sources you cause us to query (your query terms and supplied domains are sent to them)"],
-    your_rights: "Contact the operator at support-contact-tbd to ask about data linked to a payer address or transaction id. GDPR/CCPA applicability to be confirmed by counsel.",
+    your_rights: "Contact the operator at https://github.com/aifusionone/aifusionone/issues to ask about data linked to a payer address or transaction id. GDPR/CCPA applicability to be confirmed by counsel.",
     links: legalLinks(origin),
   };
 }
@@ -1008,7 +1008,7 @@ function openapiBase(origin) {
 }
 
 // ---------- v0.6: discovery assets + service identity + free trial ----------
-export const OWNER = { organization: "All AI LLC", brand: "AI Fusion One", contact_email: "support-contact-tbd" };
+export const OWNER = { organization: "All AI LLC", brand: "AI Fusion One", contact_email: "https://github.com/aifusionone/aifusionone/issues" };
 // Static fallback = measured-costs.json (testnet paid requests, Nov 17 2026). Live /v1 values come from D1 request_costs when available.
 const MEASURED_FALLBACK = { basic_lookup: { paid_requests_measured: 3, avg_wall_ms: 2181 }, basic_verification: { paid_requests_measured: 6, avg_wall_ms: 2461 }, supplier_matching: { paid_requests_measured: 3, avg_wall_ms: 3011 } };
 const MCP_TOOL = { basic_lookup: "basic_lookup", basic_verification: "basic_verification", supplier_matching: "supplier_matching" };
@@ -1271,7 +1271,7 @@ footer h4{color:var(--txt);margin:0 0 10px;font-size:.92rem}footer ul{list-style
 <section class="cta-band"><div class="wrap"><h2>Make your first call now</h2><p class="sub" style="margin-left:auto;margin-right:auto">Free trial, no signup. Your agent can be calling live data in minutes.</p><div class="ctas"><a class="btn pri" href="${origin}/docs/try">Try it now &rarr;</a><a class="btn" href="${origin}/docs">Read the docs</a></div></div></section>
 </main>
 <footer><div class="wrap"><div class="fgrid">
-<div><a class="brand" href="${origin}/"><img src="${logo}" alt="" width="28" height="28">AI Fusion One</a><p style="margin:12px 0 0">A pay-per-call intelligence API for AI agents, by ${esc(OWNER.organization)}.<br>Contact: <a href="mailto:${OWNER.contact_email}">${OWNER.contact_email}</a></p></div>
+<div><a class="brand" href="${origin}/"><img src="${logo}" alt="" width="28" height="28">AI Fusion One</a><p style="margin:12px 0 0">A pay-per-call intelligence API for AI agents, by ${esc(OWNER.organization)}.<br>Support: <a href="${OWNER.contact_email}">${OWNER.contact_email}</a></p></div>
 <div><h4>Developers</h4><ul><li><a href="${origin}/docs">Docs</a></li><li><a href="${origin}/docs/try">Try it</a></li><li><a href="${origin}/openapi.json">OpenAPI</a></li><li><a href="${origin}/v1/services">Service catalog</a></li><li><a href="${origin}/.well-known/mcp.json">MCP discovery</a></li></ul></div>
 <div><h4>Company</h4><ul><li><a href="${origin}/v1/pricing">Pricing</a></li><li><a href="${origin}/status">Status: ${esc(health.status)}</a></li><li><a href="${origin}/v1/terms">Terms (DRAFT)</a></li><li><a href="${origin}/v1/privacy">Privacy (DRAFT)</a></li></ul></div>
 </div>
