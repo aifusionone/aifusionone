@@ -65,4 +65,15 @@ export const FIXTURES = {
   pubmed_search: { valid: { query: "influenza", limit: 1 }, invalid: { query: 1 } },
   owid_chart: { valid: { slug: "life-expectancy", country: "USA", limit: 1 }, invalid: { slug: 1 } },
   wikidata_entity: { valid: { id: "Q42" }, invalid: { id: 1 } },
+  // Added Dec 23, 2026: tools now listed by the live aifusionone-test default /mcp (31-tool catalog).
+  search_mcp_index: { valid: { q: "weather", limit: 3 }, invalid: { q: 1 } },
+  find_tools: { valid: { q: "sec filings", limit: 3 }, invalid: { q: 1 } },
+  usgs_earthquakes: { valid: { days: 1 }, invalid: { days: "many" } },
+  sec_insider_trades: { valid: { ticker: "AAPL", limit: 1 }, invalid: { ticker: 1 } },
+  nvd_cve: { valid: { cve_id: "CVE-2024-3094" }, invalid: { cve_id: 1 } },
+  nhtsa_vin: { valid: { vin: "1HGCM82633A004352" }, invalid: { vin: 1 } },
+  gleif_lei: { valid: { query: "Wikimedia", limit: 1 }, invalid: { query: 1 } },
+  package_metadata: { valid: { ecosystem: "npm", package: "express" }, invalid: { ecosystem: "npm" } },
+  sanctions_screen: { valid: { name: "Example Trading Company", limit: 1 }, invalid: { name: 1 } },
+  sec_edgar_search: { valid: { query: "artificial intelligence", limit: 1 }, invalid: { query: 1 } },
 };
