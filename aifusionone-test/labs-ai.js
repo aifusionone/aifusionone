@@ -22,14 +22,14 @@ export const RECEIPT_RESTRICTIONS = [
 
 export function err(code, message, status = 400, extra = {}) { return { error: { code, message, status, ...extra } }; }
 
-const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|metadata\.google\.internal)$/i;
+const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.localdomain|.*\.internal|metadata\.google\.internal)$/i;
 export function checkHttpsUrl(raw, field) {
   if (typeof raw !== "string" || !raw.trim()) return err("invalid_parameter", `\`${field}\` is required (https URL)`);
   let u;
   try { u = new URL(raw.trim()); } catch { return err("invalid_parameter", `\`${field}\` is not a valid URL`); }
   if (u.protocol !== "https:") return err("invalid_parameter", `\`${field}\` must use https`);
   if (u.username || u.password) return err("invalid_parameter", `\`${field}\` must not contain credentials`);
-  const h = u.hostname.replace(/^\[|\]$/g, "");
+  const h = u.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (PRIVATE_HOST.test(h) || /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(":")) return err("invalid_parameter", `\`${field}\` must be a public hostname (no IP literals or local hosts)`);
   return { url: u };
 }
@@ -41,7 +41,10 @@ export async function fetchLimited(fetchFn, url, { maxBytes = AI_LIMITS.max_byte
     let res;
     try { res = await fetchFn(url, { method: "GET", redirect: "follow", signal: ctrl.signal, headers: { accept: "*/*", "user-agent": "AIFusionOne-test/labs (+https://aifusionone-test.allaihq.workers.dev)" } }); }
     catch (e) { return err(e && e.name === "AbortError" ? "fetch_timeout" : "fetch_failed", e && e.name === "AbortError" ? "timed out fetching the file" : "could not fetch the file", 502); }
-    if (res.url && !String(res.url).startsWith("https:")) return err("invalid_parameter", "file URL redirected to a non-https location");
+    if (res.url) {
+      const redirCheck = checkHttpsUrl(String(res.url), "url");
+      if (redirCheck.error) return err("invalid_parameter", "file URL redirected to a disallowed location");
+    }
     if (!res.ok) return err("fetch_failed", `file URL returned HTTP ${res.status}`, 502, { upstream_status: res.status });
     const len = Number(res.headers.get("content-length") || 0);
     if (len > maxBytes) return err("file_too_large", `file is larger than ${maxBytes} bytes`, 413);

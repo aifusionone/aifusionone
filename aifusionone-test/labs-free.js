@@ -28,6 +28,7 @@ export const LABS_TOOLS = [
       json: { type: ["object", "array"], description: "JSON payload to render. Provide html OR json." },
       paper: { type: "string", enum: ["letter", "a4"] },
       filename: { type: "string", maxLength: 80 },
+      response_format: { type: "string", enum: ["pdf", "base64"] },
     } },
   },
   {
@@ -126,9 +127,13 @@ export async function handleLabsRequest(request, env, { authorized }) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: BASE_HEADERS });
-  if (path === "/v1/labs" && (request.method === "GET" || request.method === "HEAD")) return json(labsIndex(url.origin));
+  if (path === "/v1/labs" && (request.method === "GET" || request.method === "HEAD")) {
+    const r = json(labsIndex(url.origin));
+    return request.method === "HEAD" ? new Response(null, { status: r.status, headers: r.headers }) : r;
+  }
   if (path.startsWith("/v1/labs/fixtures/") && (request.method === "GET" || request.method === "HEAD")) {
-    return fixtureResponse(path.slice("/v1/labs/fixtures/".length)) || json({ ok: false, error: { code: "not_found", message: "unknown fixture" } }, 404);
+    const r = fixtureResponse(path.slice("/v1/labs/fixtures/".length)) || json({ ok: false, error: { code: "not_found", message: "unknown fixture" } }, 404);
+    return request.method === "HEAD" ? new Response(null, { status: r.status, headers: r.headers }) : r;
   }
   const name = PATHS[path];
   if (!name) return json({ ok: false, error: { code: "not_found", message: "unknown labs route" } }, 404);
@@ -144,7 +149,7 @@ export async function handleLabsRequest(request, env, { authorized }) {
     if (pdf.error) return json({ ok: false, error: pdf.error, request_id: out.request_id }, pdf.error.status || 400, { "x-request-id": out.request_id });
     const wantJson = (args && args.response_format === "base64") || /^application\/json\b/i.test(request.headers.get("accept") || "");
     if (wantJson) return json({ ok: true, service_id: "api_to_pdf", request_id: out.request_id, filename: pdf.filename, pages: pdf.pages, bytes: pdf.bytes.length, sha256: pdf.sha256, content_type: "application/pdf", pdf_base64: pdf.base64(), environment: "test" }, 200, { "x-request-id": out.request_id });
-    return new Response(pdf.bytes, { status: 200, headers: { ...BASE_HEADERS, "content-type": "application/pdf", "content-disposition": `attachment; filename="${pdf.filename}"`, "x-pdf-pages": String(pdf.pages), "x-pdf-sha256": pdf.sha256, "x-request-id": out.request_id } });
+    return new Response(pdf.bytes, { status: 200, headers: { ...BASE_HEADERS, "content-type": "application/pdf", "content-disposition": `attachment; filename="${String(pdf.filename || "document.pdf").replace(/[^A-Za-z0-9._-]/g, "_")}"`, "x-pdf-pages": String(pdf.pages), "x-pdf-sha256": pdf.sha256, "x-request-id": out.request_id } });
   }
   return json({ ok: true, ...out }, 200, { "x-request-id": out.request_id });
 }

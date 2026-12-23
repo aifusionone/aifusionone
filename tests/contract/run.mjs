@@ -42,8 +42,10 @@ async function mcp(method, params) {
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
-  const json = await res.json().catch(() => null);
-  return { http: res.status, json, text: json ? JSON.stringify(json) : await res.text().catch(() => "") };
+  const rawText = await res.text().catch(() => "");
+  let json = null;
+  try { json = rawText ? JSON.parse(rawText) : null; } catch { json = null; }
+  return { http: res.status, json, text: json ? JSON.stringify(json) : rawText };
 }
 
 function structured(j) {
@@ -61,7 +63,7 @@ function rec(name, check, ok, detail) {
 
 console.log("MCP contract tests  " + MCP_URL);
 const listed = await mcp("tools/list", {});
-if (listed.http !== 200 || !listed.json.result || !Array.isArray(listed.json.result.tools)) {
+if (listed.http !== 200 || !listed.json || !listed.json.result || !Array.isArray(listed.json.result.tools)) {
   console.error("tools/list failed", listed.http, listed.text.slice(0, 400));
   process.exit(1);
 }
