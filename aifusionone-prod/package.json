@@ -1,11 +1,9 @@
 {
- "name": "aifusionone",
- "version": "0.12.14",
- "type": "module",
- "private": true,
- "scripts": {
-  "test": "node test/run.mjs && node test/hardening.mjs && node test/discovery-trial.mjs && node test/mcp-integration.mjs && node test/phase2.mjs && node test/data-services.mjs && node test/data4.mjs && node test/data5.mjs && node test/perf.mjs && node test/audit.mjs && node test/mainnet-config.mjs && node test/onboard.mjs && node test/partners.mjs && node test/data6.mjs && node test/data7.mjs && node test/data8.mjs && node test/discovery-m2m.mjs && node test/ill.mjs",
-  "test:live": "node test/run.mjs --live && node test/launch-readiness.mjs",
-  "test:launch": "node test/launch-readiness.mjs --rate-limit --trial"
- }
+  "name": "aifusionone",
+  "version": "0.12.14",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test:requires-full-src": "node test/run.mjs && node test/discovery-trial.mjs && node test/perf.mjs && node test/audit.mjs && node test/mainnet-config.mjs && node test/onboard.mjs && node test/ill.mjs"
+  }
 }

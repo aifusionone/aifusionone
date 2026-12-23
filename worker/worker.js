@@ -1,7 +1,12 @@
-// workorders-dev v1.0.0 — shared work-order interface (DEV/TEST ONLY).
+// workorders-dev v1.2.0 — shared work-order interface (DEV/TEST ONLY).
 // Do not bind this Worker to a production domain or to AIF / alfred-inbox / Stripe.
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 export const SCHEMA_VERSION = "1.0.0";
+
+const MAX_BODY_BYTES = 65536;
+const MAX_INPUTS_BYTES = 32768;
+const MAX_CONSTRAINTS = 30;
+const MAX_SECRET_SCAN_DEPTH = 16;
 
 const WO_STATUSES = ["draft", "open", "in_progress", "needs_approval", "approved", "blocked", "done", "cancelled"];
 const RESULT_STATUSES = ["completed", "failed", "blocked", "needs_approval", "partial"];
@@ -13,8 +18,8 @@ const RULES = [
   "Every code change lands as a branch plus a pull request.",
   "This interface is dev/test only unless the owner explicitly approves otherwise.",
 ];
-const SECRET_RE = /\b(sk_live_|sk_test_|rk_live_|rk_test_|whsec_)[A-Za-z0-9]{16,}\b|BEGIN (?:OPENSSH |RSA |EC |ENCRYPTED )?PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b/;
-const PATH_OK_RE = /\/home\/box\/secrets\/[A-Za-z0-9_.-]+/;
+const SECRET_RE = /\b(sk_live_|sk_test_|rk_live_|rk_test_|whsec_)[A-Za-z0-9]{16,}\b|BEGIN (?:OPENSSH |RSA |EC |ENCRYPTED )?PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bBearer\s+[A-Za-z0-9._-]{24,}\b/;
+const PATH_OK_RE = /\/home\/box\/secrets\/[A-Za-z0-9_.-]+/g;
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
@@ -45,6 +50,14 @@ function newId(prefix) {
 function nowIso() {
   return new Date().toISOString();
 }
+function safeJsonParse(raw, fallback) {
+  try { return JSON.parse(raw); } catch { return fallback; }
+}
+async function readJsonBody(request) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) return { error: [413, "payload_too_large", `JSON body exceeds ${MAX_BODY_BYTES} bytes`] };
+  try { return { body: JSON.parse(raw) }; } catch { return { error: [400, "invalid_json", "JSON body required"] }; }
+}
 async function sha256hex(s) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -62,17 +75,21 @@ async function authorized(request, env) {
   const got = await sha256hex(m[1]);
   return timingSafeEq(got, String(env.TOKEN_SHA256).toLowerCase());
 }
-function scanSecrets(value) {
-  const hits = [];
-  const walk = (v) => {
+export function scanSecrets(value) {
+  let found = false;
+  const walk = (v, depth) => {
+    if (found || depth > MAX_SECRET_SCAN_DEPTH) return;
     if (typeof v === "string") {
       const stripped = v.replace(PATH_OK_RE, "");
-      if (SECRET_RE.test(stripped)) hits.push("credential_value");
-    } else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+      if (SECRET_RE.test(stripped)) found = true;
+    } else if (Array.isArray(v)) {
+      for (const item of v) walk(item, depth + 1);
+    } else if (v && typeof v === "object") {
+      for (const val of Object.values(v)) walk(val, depth + 1);
+    }
   };
-  walk(value);
-  return hits.length > 0;
+  walk(value, 0);
+  return found;
 }
 function str(v, max) {
   return typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null;
@@ -87,7 +104,7 @@ function strList(v, maxItems, maxLen, minItems = 0) {
   }
   return out;
 }
-function ensureRules(constraints) {
+export function ensureRules(constraints) {
   const have = new Set(constraints.map((c) => c.toLowerCase()));
   const missing = RULES.filter((r) => ![...have].some((h) => h.includes(r.slice(0, 24).toLowerCase())));
   return [...constraints, ...missing];
@@ -104,12 +121,12 @@ function rowToWorkOrder(row, result) {
     title: row.title,
     goal: row.goal,
     scope: row.scope,
-    inputs: JSON.parse(row.inputs_json),
-    acceptance_tests: JSON.parse(row.acceptance_tests_json),
-    constraints: JSON.parse(row.constraints_json),
+    inputs: safeJsonParse(row.inputs_json, {}),
+    acceptance_tests: safeJsonParse(row.acceptance_tests_json, []),
+    constraints: safeJsonParse(row.constraints_json, []),
     approver: row.approver,
     status: row.status,
-    links: JSON.parse(row.links_json),
+    links: safeJsonParse(row.links_json, []),
     channel: row.channel,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -125,10 +142,10 @@ function rowToResult(row) {
     summary: row.summary,
     branch: row.branch,
     pull_request: row.pull_request,
-    test_evidence: JSON.parse(row.test_evidence_json),
-    risks: JSON.parse(row.risks_json),
+    test_evidence: safeJsonParse(row.test_evidence_json, []),
+    risks: safeJsonParse(row.risks_json, []),
     approval_needed: !!row.approval_needed,
-    approval_needed_for: JSON.parse(row.approval_needed_for_json),
+    approval_needed_for: safeJsonParse(row.approval_needed_for_json, []),
     created_at: row.created_at,
   };
 }
@@ -138,8 +155,21 @@ async function latestResult(env, woId) {
   ).bind(woId).first();
   return r ? rowToResult(r) : null;
 }
+async function latestResultsBatch(env, woIds) {
+  const map = new Map();
+  if (!woIds.length) return map;
+  const placeholders = woIds.map(() => "?").join(", ");
+  const sql = `SELECT * FROM (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY work_order_id ORDER BY created_at DESC) AS rn
+      FROM work_order_results
+      WHERE work_order_id IN (${placeholders})
+    ) WHERE rn = 1`;
+  const { results } = await env.DB.prepare(sql).bind(...woIds).all();
+  for (const row of results || []) map.set(row.work_order_id, rowToResult(row));
+  return map;
+}
 
-async function createWorkOrder(env, body) {
+export async function createWorkOrder(env, body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { error: [400, "invalid_body", "JSON object required"] };
   if (scanSecrets(body)) return { error: [400, "secrets_not_allowed", "Credentials must be referenced by name or path only"] };
   if (body.approver != null && body.approver !== "owner") return { error: [400, "invalid_approver", "approver must be 'owner'"] };
@@ -149,11 +179,16 @@ async function createWorkOrder(env, body) {
   if (!title || !goal || !scope) return { error: [400, "invalid_fields", "title, goal, and scope are required"] };
   const acceptance = strList(body.acceptance_tests, 20, 500, 1);
   if (!acceptance) return { error: [400, "invalid_acceptance_tests", "acceptance_tests must be a non-empty string array"] };
-  let constraints = strList(body.constraints ?? [], 30, 400, 0);
+  let constraints = strList(body.constraints ?? [], MAX_CONSTRAINTS, 400, 0);
   if (!constraints) return { error: [400, "invalid_constraints", "constraints must be a string array"] };
   constraints = ensureRules(constraints);
+  if (constraints.length > MAX_CONSTRAINTS) {
+    return { error: [400, "invalid_constraints", `constraints plus mandatory rules cannot exceed ${MAX_CONSTRAINTS} items`] };
+  }
   const inputs = body.inputs == null ? {} : body.inputs;
   if (typeof inputs !== "object" || Array.isArray(inputs)) return { error: [400, "invalid_inputs", "inputs must be an object"] };
+  const inputsJson = JSON.stringify(inputs);
+  if (inputsJson.length > MAX_INPUTS_BYTES) return { error: [400, "invalid_inputs", `inputs exceeds ${MAX_INPUTS_BYTES} bytes`] };
   const links = body.links == null ? [] : strList(body.links, 20, 500, 0);
   if (!links) return { error: [400, "invalid_links", "links must be a string array"] };
   const status = body.status == null ? "open" : body.status;
@@ -165,12 +200,12 @@ async function createWorkOrder(env, body) {
   await env.DB.prepare(
     `INSERT INTO work_orders (id, schema_version, title, goal, scope, inputs_json, acceptance_tests_json, constraints_json, approver, status, links_json, channel, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'owner', ?, ?, ?, ?, ?)`
-  ).bind(id, SCHEMA_VERSION, title, goal, scope, JSON.stringify(inputs), JSON.stringify(acceptance), JSON.stringify(constraints), status, JSON.stringify(links), channel, ts, ts).run();
+  ).bind(id, SCHEMA_VERSION, title, goal, scope, inputsJson, JSON.stringify(acceptance), JSON.stringify(constraints), status, JSON.stringify(links), channel, ts, ts).run();
   const row = await env.DB.prepare("SELECT * FROM work_orders WHERE id = ?").bind(id).first();
   return { work_order: rowToWorkOrder(row, null) };
 }
 
-async function postResult(env, woId, body) {
+export async function postResult(env, woId, body) {
   if (!/^wo_[a-f0-9]{16}$/.test(woId)) return { error: [400, "invalid_id", "malformed work-order id"] };
   const wo = await env.DB.prepare("SELECT * FROM work_orders WHERE id = ?").bind(woId).first();
   if (!wo) return { error: [404, "not_found", "work order not found"] };
@@ -210,11 +245,11 @@ async function postResult(env, woId, body) {
   await env.DB.prepare("UPDATE work_orders SET status = ?, updated_at = ? WHERE id = ?").bind(newStatus, ts, woId).run();
   const row = await env.DB.prepare("SELECT * FROM work_order_results WHERE id = ?").bind(id).first();
   const wo2 = await env.DB.prepare("SELECT * FROM work_orders WHERE id = ?").bind(woId).first();
-  return { result: rowToResult(row), work_order: rowToWorkOrder(wo2, rowToResult(row)) };
+  const parsedResult = rowToResult(row);
+  return { result: parsedResult, work_order: rowToWorkOrder(wo2, parsedResult) };
 }
 
-
-async function claimWorkOrder(env, woId) {
+export async function claimWorkOrder(env, woId) {
   if (!/^wo_[a-f0-9]{16}$/.test(woId)) return { error: [400, "invalid_id", "malformed work-order id"] };
   const ts = nowIso();
   const row = await env.DB.prepare(
@@ -231,78 +266,89 @@ async function claimWorkOrder(env, woId) {
 
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CORS, ...SECURITY } });
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, "") || "/";
+    try {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CORS, ...SECURITY } });
+      const url = new URL(request.url);
+      const path = url.pathname.replace(/\/+$/, "") || "/";
 
-    if (request.method === "GET" && path === "/health") {
-      return json({
-        ok: true,
-        service: "workorders-dev",
-        version: VERSION,
-        schema_version: SCHEMA_VERSION,
-        environment: "dev/test",
-        rules: RULES,
-        approver: "owner",
-        d1: env.DB ? "bound" : "missing",
-      });
+      if (request.method === "GET" && path === "/health") {
+        return json({
+          ok: true,
+          service: "workorders-dev",
+          version: VERSION,
+          schema_version: SCHEMA_VERSION,
+          environment: "dev/test",
+          rules: RULES,
+          approver: "owner",
+          d1: env && env.DB ? "bound" : "missing",
+        });
+      }
+      if (request.method === "GET" && path === "/schemas/work-order/v1.json") {
+        return json(WORK_ORDER_SCHEMA);
+      }
+      if (request.method === "GET" && path === "/schemas/work-order-result/v1.json") {
+        return json(RESULT_SCHEMA);
+      }
+
+      if (!(await authorized(request, env || {}))) return error(401, "unauthorized", "Bearer token required");
+      if (!env || !env.DB) return error(500, "misconfigured", "D1 binding missing");
+
+      if (request.method === "POST" && path === "/work-orders") {
+        const parsed = await readJsonBody(request);
+        if (parsed.error) return error(...parsed.error);
+        const out = await createWorkOrder(env, parsed.body);
+        if (out.error) return error(...out.error);
+        return json({ ok: true, work_order: out.work_order, rules: RULES }, 201);
+      }
+
+      const one = /^\/work-orders\/(wo_[a-f0-9]{16})$/.exec(path);
+      if (one && request.method === "GET") {
+        const row = await env.DB.prepare("SELECT * FROM work_orders WHERE id = ?").bind(one[1]).first();
+        if (!row) return error(404, "not_found", "work order not found");
+        const latest = await latestResult(env, one[1]);
+        return json({ ok: true, work_order: rowToWorkOrder(row, latest), rules: RULES });
+      }
+
+      const resPath = /^\/work-orders\/(wo_[a-f0-9]{16})\/result$/.exec(path);
+      if (resPath && request.method === "POST") {
+        const parsed = await readJsonBody(request);
+        if (parsed.error) return error(...parsed.error);
+        const out = await postResult(env, resPath[1], parsed.body);
+        if (out.error) return error(...out.error);
+        return json({ ok: true, result: out.result, work_order: out.work_order, rules: RULES }, 201);
+      }
+
+      const claimPath = /^\/work-orders\/(wo_[a-f0-9]{16})\/claim$/.exec(path);
+      if (claimPath && request.method === "POST") {
+        const out = await claimWorkOrder(env, claimPath[1]);
+        if (out.error) return error(...out.error);
+        return json({ ok: true, work_order: out.work_order, rules: RULES });
+      }
+
+      if (request.method === "GET" && path === "/work-orders") {
+        const status = url.searchParams.get("status");
+        if (status && !WO_STATUSES.includes(status)) return error(400, "invalid_status", "unknown status");
+        const rawLimit = url.searchParams.get("limit");
+        let limit = 100;
+        if (rawLimit !== null && rawLimit !== "") {
+          if (!/^\d+$/.test(rawLimit)) return error(400, "invalid_limit", "limit must be an integer between 1 and 100");
+          limit = Number(rawLimit);
+          if (limit < 1 || limit > 100) return error(400, "invalid_limit", "limit must be an integer between 1 and 100");
+        }
+        const q = status
+          ? env.DB.prepare("SELECT * FROM work_orders WHERE status = ? ORDER BY updated_at DESC LIMIT ?").bind(status, limit)
+          : env.DB.prepare("SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT ?").bind(limit);
+        const { results } = await q.all();
+        const rows = results || [];
+        const latestMap = await latestResultsBatch(env, rows.map((r) => r.id));
+        const items = rows.map((row) => rowToWorkOrder(row, latestMap.get(row.id) || null));
+        return json({ ok: true, work_orders: items, rules: RULES });
+      }
+
+      return error(404, "not_found", "unknown route");
+    } catch {
+      return error(500, "internal_error", "Unexpected internal error");
     }
-    if (request.method === "GET" && path === "/schemas/work-order/v1.json") {
-      return json(WORK_ORDER_SCHEMA);
-    }
-    if (request.method === "GET" && path === "/schemas/work-order-result/v1.json") {
-      return json(RESULT_SCHEMA);
-    }
-
-    if (!(await authorized(request, env))) return error(401, "unauthorized", "Bearer token required");
-    if (!env.DB) return error(500, "misconfigured", "D1 binding missing");
-
-    if (request.method === "POST" && path === "/work-orders") {
-      let body;
-      try { body = await request.json(); } catch { return error(400, "invalid_json", "JSON body required"); }
-      const out = await createWorkOrder(env, body);
-      if (out.error) return error(...out.error);
-      return json({ ok: true, work_order: out.work_order, rules: RULES }, 201);
-    }
-
-    const one = /^\/work-orders\/(wo_[a-f0-9]{16})$/.exec(path);
-    if (one && request.method === "GET") {
-      const row = await env.DB.prepare("SELECT * FROM work_orders WHERE id = ?").bind(one[1]).first();
-      if (!row) return error(404, "not_found", "work order not found");
-      const latest = await latestResult(env, one[1]);
-      return json({ ok: true, work_order: rowToWorkOrder(row, latest), rules: RULES });
-    }
-
-    const resPath = /^\/work-orders\/(wo_[a-f0-9]{16})\/result$/.exec(path);
-    if (resPath && request.method === "POST") {
-      let body;
-      try { body = await request.json(); } catch { return error(400, "invalid_json", "JSON body required"); }
-      const out = await postResult(env, resPath[1], body);
-      if (out.error) return error(...out.error);
-      return json({ ok: true, result: out.result, work_order: out.work_order, rules: RULES }, 201);
-    }
-
-
-    const claimPath = /^\/work-orders\/(wo_[a-f0-9]{16})\/claim$/.exec(path);
-    if (claimPath && request.method === "POST") {
-      const out = await claimWorkOrder(env, claimPath[1]);
-      if (out.error) return error(...out.error);
-      return json({ ok: true, work_order: out.work_order, rules: RULES });
-    }
-
-    if (request.method === "GET" && path === "/work-orders") {
-      const status = url.searchParams.get("status");
-      if (status && !WO_STATUSES.includes(status)) return error(400, "invalid_status", "unknown status");
-      const q = status
-        ? env.DB.prepare("SELECT * FROM work_orders WHERE status = ? ORDER BY updated_at DESC LIMIT 100").bind(status)
-        : env.DB.prepare("SELECT * FROM work_orders ORDER BY updated_at DESC LIMIT 100");
-      const { results } = await q.all();
-      const items = [];
-      for (const row of results || []) items.push(rowToWorkOrder(row, await latestResult(env, row.id)));
-      return json({ ok: true, work_orders: items, rules: RULES });
-    }
-
-    return error(404, "not_found", "unknown route");
   },
 };
 

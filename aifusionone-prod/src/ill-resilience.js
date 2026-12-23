@@ -139,7 +139,6 @@ export function isRetryableStatus(status, error_code) {
   if (error_code === ERR.NOT_FOUND || error_code === ERR.HTTP_4XX) return false;
   const s = Number(status) || 0;
   if (s >= 500 && s <= 599) return true;
-  if (s >= 520 && s <= 530) return true;
   return s === 0;
 }
 
@@ -162,7 +161,7 @@ function decorate(base, extra) {
   return { cache_hit: false, stale: false, attempts: 1, circuit_state: "closed", upstream_status: base.status || 0, ...base, ...extra };
 }
 
-export function structuredDegraded(error_code, { status = 0, message, attempts = 0, circuit_state = "closed", upstream_status = 0 } = {}) {
+export function structuredDegraded(error_code, { message, attempts = 0, circuit_state = "closed", upstream_status = 0 } = {}) {
   return decorate({
     ok: false,
     status: 0,
@@ -177,11 +176,11 @@ export function structuredDegraded(error_code, { status = 0, message, attempts =
 }
 
 export function makeGetJson(fetchFn, opts = {}) {
-  const maxAttempts = opts.maxAttempts ?? hooks.maxAttempts;
-  const defaultTimeout = opts.attemptTimeoutMs ?? hooks.attemptTimeoutMs;
   const defaultHeaders = opts.headers || {};
 
   return async function getJson(url, { timeout, cacheTtlMs = 0, cacheKey, headers } = {}) {
+    const maxAttempts = opts.maxAttempts ?? hooks.maxAttempts;
+    const defaultTimeout = opts.attemptTimeoutMs ?? hooks.attemptTimeoutMs;
     const key = cacheKey || url;
     const host = hostOf(url);
     const attemptTimeout = timeout == null ? defaultTimeout : timeout;

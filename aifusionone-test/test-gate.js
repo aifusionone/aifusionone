@@ -75,10 +75,25 @@ async function rewriteJson(res, fn) {
     return tag(new Response(text, res));
   }
   const next = fn(body);
-  const out = new Response(JSON.stringify(next), res);
-  out.headers.set("x-afo-environment", "test");
-  out.headers.set("content-type", res.headers.get("content-type") || "application/json; charset=utf-8");
-  return out;
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  headers.set("x-afo-environment", "test");
+  headers.set("content-type", res.headers.get("content-type") || "application/json; charset=utf-8");
+  return new Response(JSON.stringify(next), { status: res.status, statusText: res.statusText, headers });
+}
+
+const MCP_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST,OPTIONS",
+  "access-control-allow-headers": "content-type,accept,authorization,x-payment,mcp-protocol-version,mcp-method,mcp-name,mcp-session-id,last-event-id",
+  "access-control-expose-headers": "x-payment-response,x-request-id,mcp-protocol-version",
+  "x-content-type-options": "nosniff",
+  "cache-control": "no-store",
+};
+function mcpJsonResponse(payload) {
+  return tag(new Response(JSON.stringify(payload), { status: 200, headers: MCP_HEADERS }));
 }
 
 function mcpToolResult(id, structured, isError) {
@@ -103,34 +118,12 @@ async function handleMcp(request, env, ctx) {
   // Single-message ILL tool call: handle here so the inner Worker does not return unknown_tool.
   if (body && !Array.isArray(body) && body.method === "tools/call" && isIllToolName(body.params && body.params.name)) {
     const call = await handleIllToolCall(body.params.name, body.params.arguments || {});
-    return tag(new Response(JSON.stringify(mcpToolResult(body.id === undefined ? null : body.id, call.structured, call.isError)), {
-      status: 200,
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "POST,OPTIONS",
-        "access-control-allow-headers": "content-type,accept,authorization,x-payment,mcp-protocol-version,mcp-method,mcp-name,mcp-session-id,last-event-id",
-        "access-control-expose-headers": "x-payment-response,x-request-id,mcp-protocol-version",
-        "x-content-type-options": "nosniff",
-        "cache-control": "no-store",
-      },
-    }));
+    return mcpJsonResponse(mcpToolResult(body.id === undefined ? null : body.id, call.structured, call.isError));
   }
   // Single-message labs tool call (api_to_pdf, voicemail_digest, receipt_parse).
   if (body && !Array.isArray(body) && body.method === "tools/call" && isLabsToolName(body.params && body.params.name)) {
     const call = await handleLabsToolCall(body.params.name, body.params.arguments || {}, { env, request, authorized: await authorized(request, env) });
-    return tag(new Response(JSON.stringify(mcpToolResult(body.id === undefined ? null : body.id, call.structured, call.isError)), {
-      status: 200,
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "POST,OPTIONS",
-        "access-control-allow-headers": "content-type,accept,authorization,x-payment,mcp-protocol-version,mcp-method,mcp-name,mcp-session-id,last-event-id",
-        "access-control-expose-headers": "x-payment-response,x-request-id,mcp-protocol-version",
-        "x-content-type-options": "nosniff",
-        "cache-control": "no-store",
-      },
-    }));
+    return mcpJsonResponse(mcpToolResult(body.id === undefined ? null : body.id, call.structured, call.isError));
   }
   const res = await inner.fetch(replay, env, ctx);
   if (body && !Array.isArray(body) && body.method === "tools/list" && res.ok) {
@@ -153,7 +146,7 @@ export default {
       return tag(illSalesResponse({ previewNote: true, method: request.method }));
     }
     if (isIllPath(path)) return tag(await handleIllRequest(request, env, ctx));
-    if (isLabsPath(path)) return handleLabsRequest(request, env, { authorized: await authorized(request, env) });
+    if (isLabsPath(path)) return tag(await handleLabsRequest(request, env, { authorized: await authorized(request, env) }));
     if (path === "/mcp" && request.method === "POST") return handleMcp(request, env, ctx);
     const res = await inner.fetch(request, env, ctx);
     if (request.method === "GET" && path === "/openapi.json" && res.ok) return rewriteJson(res, injectOpenApi);

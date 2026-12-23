@@ -1,0 +1,11 @@
+{
+  "name": "aifusionone-monorepo",
+  "version": "1.2.0",
+  "type": "module",
+  "private": true,
+  "description": "AI Fusion One: work-order Worker, test-Worker ILL/Labs overlays, production Worker modules, and CI/contract tests.",
+  "scripts": {
+    "test": "node scripts/forbid-self-hosted.mjs && node test/ci-guard.mjs && node test/ill-resilience.mjs && node test/ill-offline.mjs && node test/labs-offline.mjs && node test/workorders-offline.mjs && node test/test-gate-offline.mjs && node tests/e2e/stripe/live-key-guard.mjs",
+    "test:contract": "node tests/contract/run.mjs --report test-results/contract-report.json"
+  }
+}

@@ -43,8 +43,14 @@ jobs:
         run: node test/ci-guard.mjs
       - name: ILL resilience unit tests
         run: node test/ill-resilience.mjs
+      - name: ILL offline tests
+        run: node test/ill-offline.mjs
       - name: Labs offline tests (api_to_pdf, voicemail_digest, receipt_parse; Workers AI mocked)
         run: node test/labs-offline.mjs
+      - name: Work-orders Worker offline unit tests
+        run: node test/workorders-offline.mjs
+      - name: Test-gate, SSRF, and module-consolidation offline tests
+        run: node test/test-gate-offline.mjs
       - name: Stripe live-key guard tests (no Stripe calls)
         run: node tests/e2e/stripe/live-key-guard.mjs
       - name: MCP contract tests (aifusionone-test, payments off)
